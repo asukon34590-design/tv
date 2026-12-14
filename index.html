@@ -1,0 +1,1930 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PRO ARENA - International Multi-Sport Scoreboard</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Teko & Chakra Petch untuk tampilan LED/Digital Sport Internasional & Inter untuk UI -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800&family=Teko:wght@600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Teko', 'sans-serif'],
+                        digital: ['Chakra Petch', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Kustomisasi gaya LED/Broadcast Scoreboard */
+        body { user-select: none; overflow-x: hidden; }
+
+        .digital-clock { font-family: 'Chakra Petch', monospace; font-variant-numeric: tabular-nums; }
+
+        /* Animasi pulse halus untuk indikator serve & penalti foul */
+        @keyframes softPulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.65; transform: scale(0.96); }
+        }
+        .animate-serve {
+            animation: softPulse 1.6s infinite ease-in-out;
+        }
+
+        @keyframes flashBump {
+            0% { transform: scale(1.08); filter: brightness(1.4); }
+            100% { transform: scale(1); filter: brightness(1); }
+        }
+        .score-bump {
+            animation: flashBump 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* Custom scrollbar untuk modal */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 9999px;
+        }
+
+        /* ================= MODERN THEME ================= */
+        :root { --tc: #6366f1; }
+        body {
+            background: #05070d;
+            position: relative;
+        }
+        /* Aurora background yang bergerak pelan */
+        body::before, body::after {
+            content: ''; position: fixed; z-index: 0; pointer-events: none;
+            width: 60vmax; height: 60vmax; border-radius: 50%; filter: blur(120px); opacity: .35;
+        }
+        body::before { top: -25vmax; left: -15vmax; background: radial-gradient(circle, #4f46e5, transparent 65%); animation: drift1 22s ease-in-out infinite alternate; }
+        body::after  { bottom: -30vmax; right: -15vmax; background: radial-gradient(circle, #f59e0b, transparent 65%); opacity: .18; animation: drift2 26s ease-in-out infinite alternate; }
+        @keyframes drift1 { to { transform: translate(12vmax, 8vmax) scale(1.15); } }
+        @keyframes drift2 { to { transform: translate(-10vmax, -8vmax) scale(1.2); } }
+        header, main, footer { position: relative; z-index: 1; }
+        header#top-bar { position: sticky; z-index: 30; }
+
+        .glass {
+            background: linear-gradient(180deg, rgba(255,255,255,0.07), rgba(255,255,255,0.025));
+            border: 1px solid rgba(255,255,255,0.09);
+            backdrop-filter: blur(22px) saturate(140%);
+            -webkit-backdrop-filter: blur(22px) saturate(140%);
+            box-shadow: 0 30px 60px -25px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.08);
+        }
+
+        /* Kartu tim: glow mengikuti warna jersey */
+        .team-card {
+            position: relative;
+            border-radius: 2rem;
+            background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+            border: 1px solid rgba(255,255,255,0.1);
+            backdrop-filter: blur(22px);
+            -webkit-backdrop-filter: blur(22px);
+            box-shadow: 0 40px 80px -30px rgba(0,0,0,.85), 0 0 0 1px color-mix(in srgb, var(--tc) 18%, transparent), inset 0 1px 0 rgba(255,255,255,.08);
+        }
+        .team-card::before {
+            content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+            background: radial-gradient(90% 55% at 50% 0%, color-mix(in srgb, var(--tc) 38%, transparent), transparent 70%),
+                        radial-gradient(60% 40% at 50% 100%, color-mix(in srgb, var(--tc) 14%, transparent), transparent 70%);
+        }
+        .team-card > * { position: relative; z-index: 1; }
+        .team-card > #home-color-bar, .team-card > #away-color-bar { box-shadow: 0 0 32px 3px var(--tc); }
+
+        /* Angka skor: gradient + glow warna tim */
+        .scoreboard-number {
+            font-family: 'Teko', sans-serif;
+            line-height: .85;
+            font-variant-numeric: tabular-nums;
+            background: linear-gradient(180deg, #ffffff 25%, #94a3b8 115%);
+            -webkit-background-clip: text; background-clip: text;
+            -webkit-text-fill-color: transparent; color: transparent;
+            text-shadow: none;
+            filter: drop-shadow(0 0 28px color-mix(in srgb, var(--tc) 55%, transparent)) drop-shadow(0 8px 24px rgba(0,0,0,.6));
+        }
+        .digital-clock { text-shadow: 0 0 28px rgba(251,191,36,.55); }
+
+        .chip { background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.08); }
+
+        /* Interaksi */
+        button { transition: transform .15s ease, background-color .2s ease, box-shadow .2s ease, border-color .2s ease, opacity .2s ease, filter .2s ease; }
+        button:hover:not(:disabled) { transform: translateY(-1px); }
+        button:active:not(:disabled) { transform: translateY(0) scale(.97); }
+        button:focus-visible, input:focus-visible { outline: 2px solid rgba(251,191,36,.7); outline-offset: 2px; }
+
+        @keyframes modalIn { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+        #settings-modal > div, #timer-modal > div, #confirm-modal > div, #bracket-modal > div, #winner-modal > div { animation: modalIn .24s cubic-bezier(.22,1,.36,1); }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; animation-iteration-count: 1 !important; }
+        }
+
+        /* ===== CSS fitur Arena Pro (dipertahankan, disesuaikan ke tema Papan Skor) ===== */
+        #match-title { min-width: 0; }
+        @keyframes swapIn { from { opacity: .2; transform: translateX(var(--sx, 40px)) scale(.97); } to { opacity: 1; transform: none; } }
+        #card-home.swap-anim { --sx: 60px;  animation: swapIn .45s cubic-bezier(.22,1,.36,1); }
+        #card-away.swap-anim { --sx: -60px; animation: swapIn .45s cubic-bezier(.22,1,.36,1); }
+        .quick-toggle { position: relative; display: inline-flex; align-items: center; gap: .6rem; cursor: pointer; color: #cbd5e1; font-size: .75rem; font-weight: 600; margin-right: .5rem; }
+        .quick-toggle input { position: absolute; opacity: 0; width: 0; height: 0; }
+        .qt-track { position: relative; width: 40px; height: 22px; border-radius: 9999px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.14); transition: background .2s, border-color .2s; }
+        .qt-track::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #94a3b8; transition: transform .22s cubic-bezier(.22,1,.36,1), background .2s; }
+        .quick-toggle input:checked + .qt-track { background: rgba(251,191,36,.25); border-color: rgba(251,191,36,.6); }
+        .quick-toggle input:checked + .qt-track::after { transform: translateX(18px); background: #fbbf24; }
+        .quick-toggle input:focus-visible + .qt-track { outline: 2px solid rgba(251,191,36,.7); outline-offset: 2px; }
+        #bracket-team-editor input { transition: border-color .18s ease, background .18s ease; }
+        #bracket-team-editor input:focus { background: rgba(15,23,42,.95); }
+    </style>
+</head>
+<body class="text-slate-100 min-h-screen flex flex-col justify-between antialiased selection:bg-amber-500 selection:text-slate-950">
+
+    <!-- ==================== TOP HEADER & NAVIGATION ==================== -->
+    <header id="top-bar" class="w-full border-b border-white/5 bg-slate-950/50 backdrop-blur-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 z-30 transition-all duration-300">
+        <!-- Brand & Mode Selector -->
+        <div class="flex items-center gap-3 flex-wrap">
+            <div class="flex items-center gap-2 pr-2 border-r border-slate-800">
+                <div class="w-3 h-3 rounded-full bg-emerald-400 shadow-[0_0_12px_#34d399] animate-pulse"></div>
+                <span class="font-digital font-bold tracking-wider text-sm sm:text-base text-slate-200">ARENA<span class="text-amber-400">PRO</span></span>
+            </div>
+
+            <!-- Sport Mode Tabs -->
+            <div class="inline-flex bg-white/5 p-1 rounded-full border border-white/10" role="tablist">
+                <button onclick="switchSport('volleyball')" id="tab-volleyball" class="sport-tab px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold tracking-wide transition-all flex items-center gap-1.5 bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-lg shadow-amber-500/25">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.8c4.8 1.1 8.2 5.1 8.8 10.1M18.8 6.8c-4.1 2-6.2 6.4-5.8 11.4M3.2 13.8c4.4-2.1 9.5-1.4 13.2 2.1"/></svg> VOLI
+                </button>
+                <button onclick="switchSport('badminton')" id="tab-badminton" class="sport-tab px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold tracking-wide transition-all flex items-center gap-1.5 text-slate-400 hover:text-white">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8.2 14.8 4 19m3.1-7.3 5.2 5.2M8 12l5.6-5.6a3.5 3.5 0 0 1 5 5L13 17"/><path d="m14.2 5.8 4 4m-6.1-1.9 4 4m-6.1-1.9 4 4"/></svg> BADMINTON
+                </button>
+                <button onclick="switchSport('futsal')" id="tab-futsal" class="sport-tab px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold tracking-wide transition-all flex items-center gap-1.5 text-slate-400 hover:text-white">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m12 7 3 2.2-1.1 3.6h-3.8L9 9.2 12 7Zm-3 2.2-3.5-.7m8.5.7 3.5-.7m-6.4 3.6-2.1 3.1m3.8-3.1 2.1 3.1m-5.9 0-2.8 1.5m6.6-1.5 2.8 1.5"/></svg> FUTSAL
+                </button>
+            </div>
+        </div>
+
+        <!-- Quick Action Toolbar -->
+        <div class="flex items-center gap-2 flex-wrap">
+            <!-- Sound Effects (Whistle / Buzzer) -->
+            <button onclick="playWhistle()" title="Bunyikan Peluit Wasit" class="px-3 py-1.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-200 flex items-center gap-1.5 transition active:scale-95">
+                <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path></svg>
+                <span class="hidden sm:inline">Peluit</span>
+            </button>
+
+            <button onclick="playBuzzer()" title="Bunyikan Buzzer / Horn" class="px-3 py-1.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-200 flex items-center gap-1.5 transition active:scale-95">
+                <svg class="w-4 h-4 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"></path></svg>
+                <span class="hidden sm:inline">Buzzer</span>
+            </button>
+
+            <!-- Bagan Pertandingan -->
+            <button onclick="openBracketModal()" id="btn-bracket" title="Bagan pertandingan (M1 - Final)" class="px-4 py-1.5 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 shadow-lg shadow-amber-500/25 transition active:scale-95">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M8 4h8v4a4 4 0 0 1-8 0V4Zm4 8v5m-4 3h8m-6-3h4M8 6H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4"/></svg><span id="bracket-btn-label">Bagan</span>
+            </button>
+
+            <!-- Swap Sides -->
+            <button onclick="swapSides()" title="Tukar Posisi Kiri & Kanan" class="px-3 py-1.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-sky-400 flex items-center gap-1.5 transition active:scale-95">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
+                <span>Swap</span>
+            </button>
+
+            <!-- Custom Keybind & Match Settings -->
+            <button onclick="openSettingsModal()" class="px-4 py-1.5 rounded-full bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-400 hover:to-violet-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-lg shadow-indigo-950/60 transition active:scale-95">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                <span>Setting Tombol</span>
+            </button>
+
+            <!-- Toggle Clean View (Hide Controls for TV/Projector) -->
+            <button onclick="toggleCleanMode()" id="btn-clean-mode" title="Sembunyikan tombol layar (Mode Proyektor/TV)" class="px-3 py-1.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-300 flex items-center gap-1.5 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                <span class="hidden md:inline">Clean View</span>
+            </button>
+
+            <!-- Fullscreen -->
+            <button onclick="toggleFullscreen()" title="Layar Penuh (Fullscreen)" class="p-2 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path></svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Floating button to restore UI when in Clean Mode -->
+    <button id="restore-ui-btn" onclick="toggleCleanMode()" class="hidden fixed top-3 right-3 z-50 px-3 py-1.5 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-300 shadow-xl backdrop-blur-md flex items-center gap-1.5 opacity-40 hover:opacity-100 transition">
+        <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path></svg>
+        Tampilkan Kontrol
+    </button>
+
+    <!-- ==================== MAIN BROADCAST SCOREBOARD AREA ==================== -->
+    <main class="flex-1 w-full max-w-[1600px] mx-auto px-3 sm:px-6 py-4 flex flex-col justify-center gap-4">
+        
+        <!-- Tournament / Match Banner Info -->
+        <div class="glass flex flex-col sm:flex-row items-center justify-between gap-2 px-5 py-2.5 rounded-full">
+            <div class="flex items-center gap-2.5">
+                <input id="sport-badge" type="text" value="FIVB VOLLEYBALL" oninput="saveState()" class="px-2.5 py-0.5 rounded-md text-xs font-extrabold uppercase tracking-widest bg-amber-500/20 text-amber-400 border border-amber-500/30 outline-none focus:ring-1 focus:ring-amber-400/60 w-36 sm:w-44" title="Klik untuk mengganti label organisasi / cabang olahraga">
+                <input id="match-title" type="text" value="INTERNATIONAL CHAMPIONSHIP • COURT 1" oninput="saveState()" class="bg-transparent text-xs sm:text-sm font-bold tracking-wider text-slate-300 uppercase focus:outline-none focus:text-white w-64 sm:w-96" title="Klik untuk ubah judul pertandingan">
+            </div>
+            <div id="match-status-pill" class="text-xs font-bold tracking-wider uppercase px-3.5 py-1 rounded-full bg-white/10 text-slate-200 border border-white/10">
+                SET 1 • BEST OF 5
+            </div>
+        </div>
+
+        <!-- 3-COLUMN ARENA SCOREBOARD GRID -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-stretch flex-1">
+            
+            <!-- ==================== LEFT TEAM (HOME) ==================== -->
+            <section id="card-home" class="lg:col-span-5 team-card overflow-hidden flex flex-col justify-between transition-all duration-300">
+                <!-- Team Color Header Strip -->
+                <div id="home-color-bar" class="h-1.5 w-full transition-colors duration-300" style="background-color: #ef4444;"></div>
+                
+                <!-- Team Name & Serve Indicator -->
+                <div class="p-4 sm:p-6 pb-2 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 flex-1 min-w-0">
+                        <input type="color" id="home-color-picker" value="#ef4444" onchange="updateTeamColor('home', this.value)" class="w-7 h-7 rounded-lg cursor-pointer bg-transparent border-0 p-0 shrink-0" title="Ubah Warna Jersey Tim Kiri">
+                        <input type="text" id="home-name" value="INDONESIA" maxlength="18" onchange="saveState()" class="bg-transparent font-digital font-bold text-2xl sm:text-4xl tracking-wider uppercase text-white focus:outline-none focus:ring-2 focus:ring-amber-500/50 rounded-lg px-1 w-full truncate" title="Klik untuk ganti nama tim">
+                    </div>
+
+                    <!-- Serve Indicator (Volleyball & Badminton) -->
+                    <button id="home-serve-badge" onclick="setServe('home')" title="Klik untuk pindah hak Serve" class="px-3 py-1.5 rounded-xl border font-bold text-xs tracking-wider uppercase flex items-center gap-1.5 transition shrink-0 bg-amber-500/20 border-amber-400 text-amber-300 animate-serve">
+                        <span id="home-serve-icon" class="text-base inline-flex items-center"></span>
+                        <span>SERVE</span>
+                    </button>
+                </div>
+
+                <!-- BIG DIGITAL SCORE DISPLAY -->
+                <div onclick="changeScore('home', 1)" title="Klik angka untuk +1 poin" class="flex-1 flex flex-col items-center justify-center py-4 sm:py-8 px-4 cursor-pointer group relative">
+                    <div id="home-score" class="scoreboard-number text-[140px] sm:text-[190px] xl:text-[250px] font-bold select-none transition-transform group-hover:scale-[1.02]">
+                        0
+                    </div>
+                    <!-- Set Point / Match Point Alert Badge -->
+                    <div id="home-point-alert" class="hidden mt-1 px-4 py-1 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-extrabold text-xs sm:text-sm tracking-widest uppercase shadow-lg shadow-amber-500/30 animate-bounce">
+                        SET POINT
+                    </div>
+                </div>
+
+                <!-- SPORT-SPECIFIC TEAM METRICS (Timeouts for Volley / Fouls for Futsal / Set History) -->
+                <div class="px-5 py-3.5 bg-black/25 border-t border-white/5 flex items-center justify-between gap-4">
+                    <!-- Volleyball: Timeouts (Max 2) -->
+                    <div id="home-volley-meta" class="flex items-center justify-between w-full">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">TIMEOUTS</span>
+                        <div class="flex items-center gap-2">
+                            <button onclick="toggleTimeout('home', 1)" id="home-to-1" class="w-8 h-4 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24] transition" title="Timeout 1"></button>
+                            <button onclick="toggleTimeout('home', 2)" id="home-to-2" class="w-8 h-4 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24] transition" title="Timeout 2"></button>
+                        </div>
+                    </div>
+
+                    <!-- Badminton: Set / Interval Info -->
+                    <div id="home-badminton-meta" class="hidden flex items-center justify-between w-full">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">GAMES WON</span>
+                        <span id="home-badminton-games-label" class="font-digital font-bold text-lg text-amber-400">0 / 2</span>
+                    </div>
+
+                    <!-- Futsal: Team Fouls (0 - 5 Accumulated Fouls) -->
+                    <div id="home-futsal-meta" class="hidden flex items-center justify-between w-full">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">TEAM FOULS</span>
+                            <span id="home-foul-penalty" class="hidden px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-black uppercase tracking-wider animate-pulse">PENALTY 10M!</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <div id="home-foul-dots" class="flex items-center gap-1.5 mr-2">
+                                <!-- 5 foul indicators generated by JS -->
+                            </div>
+                            <button onclick="changeFoul('home', -1)" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">-1</button>
+                            <button onclick="changeFoul('home', 1)" class="w-7 h-7 rounded-lg bg-rose-600/80 hover:bg-rose-500 text-xs font-bold text-white">+1</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ON-SCREEN TOUCH/CLICK CONTROLS (Hidden in Clean View) -->
+                <div class="on-screen-controls p-3 bg-black/35 border-t border-white/5 grid grid-cols-3 gap-2">
+                    <button onclick="changeScore('home', -1)" class="py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 active:scale-95 font-bold text-sm sm:text-base text-slate-300 transition">
+                        -1 POIN
+                    </button>
+                    <button onclick="changeScore('home', 1)" class="col-span-2 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 active:scale-95 font-extrabold text-sm sm:text-base text-white shadow-lg shadow-emerald-950/50 transition flex items-center justify-center gap-2">
+                        <span>+1 SKOR</span>
+                        <kbd id="badge-key-homeAdd" class="px-1.5 py-0.5 text-[10px] rounded bg-black/30 font-mono text-emerald-100">PageUp</kbd>
+                    </button>
+                </div>
+            </section>
+
+            <!-- ==================== CENTER PANEL (SETS / TIMER / PERIOD) ==================== -->
+            <section class="glass lg:col-span-2 rounded-[2rem] p-4 flex flex-col items-center justify-between shadow-2xl gap-4">
+                
+                <!-- FUTSAL CLOCK PANEL (Shown only in Futsal mode) -->
+                <div id="futsal-clock-panel" class="hidden w-full flex flex-col items-center text-center">
+                    <span class="text-[11px] font-extrabold uppercase tracking-widest text-slate-400 mb-1">MATCH TIME</span>
+                    <div onclick="openTimerEditModal()" title="Klik untuk atur menit/detik" id="futsal-timer-display" class="digital-clock text-4xl sm:text-5xl lg:text-4xl xl:text-5xl font-bold text-amber-400 chip w-full py-3 px-2 rounded-2xl cursor-pointer hover:border-amber-500/50 transition">
+                        20:00
+                    </div>
+                    
+                    <!-- Timer Controls -->
+                    <div class="on-screen-controls grid grid-cols-2 gap-1.5 w-full mt-2.5">
+                        <button id="btn-timer-toggle" onclick="toggleTimer()" class="col-span-2 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs uppercase tracking-wider shadow transition active:scale-95">
+                            ▶ START
+                        </button>
+                        <button onclick="resetTimer()" class="py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs transition">
+                            Reset
+                        </button>
+                        <button onclick="openTimerEditModal()" class="py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs transition">
+                            Edit Waktu
+                        </button>
+                    </div>
+                </div>
+
+                <!-- SETS / GAMES WON COUNTER (Shown in Volleyball & Badminton) -->
+                <div id="sets-won-panel" class="w-full flex flex-col items-center text-center">
+                    <span id="sets-panel-label" class="text-[11px] font-extrabold uppercase tracking-widest text-slate-400 mb-2">SETS WON</span>
+                    <div class="w-full chip rounded-2xl p-3 flex items-center justify-around">
+                        <div class="flex flex-col items-center">
+                            <span id="home-sets" class="font-display text-5xl sm:text-6xl font-bold text-amber-400 leading-none">0</span>
+                            <div class="on-screen-controls flex gap-1 mt-1">
+                                <button onclick="changeSetWon('home', -1)" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-xs font-bold">-</button>
+                                <button onclick="changeSetWon('home', 1)" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-xs font-bold">+</button>
+                            </div>
+                        </div>
+                        <span class="text-slate-600 font-bold text-2xl">-</span>
+                        <div class="flex flex-col items-center">
+                            <span id="away-sets" class="font-display text-5xl sm:text-6xl font-bold text-amber-400 leading-none">0</span>
+                            <div class="on-screen-controls flex gap-1 mt-1">
+                                <button onclick="changeSetWon('away', -1)" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-xs font-bold">-</button>
+                                <button onclick="changeSetWon('away', 1)" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-xs font-bold">+</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CURRENT PERIOD / SET / HALF INDICATOR -->
+                <div class="w-full flex flex-col items-center text-center">
+                    <span id="period-title-label" class="text-[11px] font-extrabold uppercase tracking-widest text-slate-400 mb-1.5">CURRENT SET</span>
+                    <div class="w-full chip rounded-2xl py-2.5 px-2 flex items-center justify-between">
+                        <button onclick="changePeriod(-1)" class="on-screen-controls w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-sm">‹</button>
+                        <span id="current-period-display" class="font-digital font-bold text-lg sm:text-xl text-white mx-auto">SET 1</span>
+                        <button onclick="changePeriod(1)" class="on-screen-controls w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-sm">›</button>
+                    </div>
+                </div>
+
+                <!-- SET HISTORY LOG (Volley & Badminton) -->
+                <div id="set-history-box" class="w-full chip rounded-2xl p-2.5 text-center">
+                    <span class="block text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-1.5">SET SCORES</span>
+                    <div id="set-history-list" class="flex flex-col gap-1 text-xs font-digital font-bold text-slate-300">
+                        <span class="text-slate-600 text-[11px] font-sans">Belum ada set selesai</span>
+                    </div>
+                </div>
+
+                <!-- FINISH SET / NEXT PERIOD & RESET MATCH BUTTONS -->
+                <div class="on-screen-controls w-full flex flex-col gap-2 pt-3 border-t border-white/10">
+                    <button id="btn-finish-set" onclick="finishCurrentSet()" class="w-full py-2 px-2 rounded-xl bg-sky-600/20 hover:bg-sky-600/30 border border-sky-500/40 text-sky-300 font-bold text-xs transition">
+                        ✔ Selesaikan Set Ini
+                    </button>
+                    <button onclick="confirmResetMatch()" class="w-full py-2 px-2 rounded-xl bg-rose-950/50 hover:bg-rose-900/60 border border-rose-800/50 text-rose-300 font-bold text-xs transition">
+                        ↻ Reset Pertandingan
+                    </button>
+                </div>
+            </section>
+
+            <!-- ==================== RIGHT TEAM (AWAY) ==================== -->
+            <section id="card-away" class="lg:col-span-5 team-card overflow-hidden flex flex-col justify-between transition-all duration-300">
+                <!-- Team Color Header Strip -->
+                <div id="away-color-bar" class="h-1.5 w-full transition-colors duration-300" style="background-color: #3b82f6;"></div>
+                
+                <!-- Team Name & Serve Indicator -->
+                <div class="p-4 sm:p-6 pb-2 flex items-center justify-between gap-3">
+                    <!-- Serve Indicator -->
+                    <button id="away-serve-badge" onclick="setServe('away')" title="Klik untuk pindah hak Serve" class="px-3 py-1.5 rounded-xl border font-bold text-xs tracking-wider uppercase flex items-center gap-1.5 transition shrink-0 bg-slate-800/60 border-slate-700 text-slate-500 opacity-50 hover:opacity-100">
+                        <span id="away-serve-icon" class="text-base inline-flex items-center"></span>
+                        <span>SERVE</span>
+                    </button>
+
+                    <div class="flex items-center justify-end gap-3 flex-1 min-w-0">
+                        <input type="text" id="away-name" value="JAPAN" maxlength="18" onchange="saveState()" class="bg-transparent font-digital font-bold text-2xl sm:text-4xl tracking-wider uppercase text-white text-right focus:outline-none focus:ring-2 focus:ring-amber-500/50 rounded-lg px-1 w-full truncate" title="Klik untuk ganti nama tim">
+                        <input type="color" id="away-color-picker" value="#3b82f6" onchange="updateTeamColor('away', this.value)" class="w-7 h-7 rounded-lg cursor-pointer bg-transparent border-0 p-0 shrink-0" title="Ubah Warna Jersey Tim Kanan">
+                    </div>
+                </div>
+
+                <!-- BIG DIGITAL SCORE DISPLAY -->
+                <div onclick="changeScore('away', 1)" title="Klik angka untuk +1 poin" class="flex-1 flex flex-col items-center justify-center py-4 sm:py-8 px-4 cursor-pointer group relative">
+                    <div id="away-score" class="scoreboard-number text-[140px] sm:text-[190px] xl:text-[250px] font-bold select-none transition-transform group-hover:scale-[1.02]">
+                        0
+                    </div>
+                    <!-- Set Point / Match Point Alert Badge -->
+                    <div id="away-point-alert" class="hidden mt-1 px-4 py-1 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-extrabold text-xs sm:text-sm tracking-widest uppercase shadow-lg shadow-amber-500/30 animate-bounce">
+                        SET POINT
+                    </div>
+                </div>
+
+                <!-- SPORT-SPECIFIC TEAM METRICS -->
+                <div class="px-5 py-3.5 bg-black/25 border-t border-white/5 flex items-center justify-between gap-4">
+                    <!-- Volleyball: Timeouts (Max 2) -->
+                    <div id="away-volley-meta" class="flex items-center justify-between w-full">
+                        <div class="flex items-center gap-2">
+                            <button onclick="toggleTimeout('away', 1)" id="away-to-1" class="w-8 h-4 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24] transition" title="Timeout 1"></button>
+                            <button onclick="toggleTimeout('away', 2)" id="away-to-2" class="w-8 h-4 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24] transition" title="Timeout 2"></button>
+                        </div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">TIMEOUTS</span>
+                    </div>
+
+                    <!-- Badminton: Set / Interval Info -->
+                    <div id="away-badminton-meta" class="hidden flex items-center justify-between w-full">
+                        <span id="away-badminton-games-label" class="font-digital font-bold text-lg text-amber-400">0 / 2</span>
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">GAMES WON</span>
+                    </div>
+
+                    <!-- Futsal: Team Fouls (0 - 5 Accumulated Fouls) -->
+                    <div id="away-futsal-meta" class="hidden flex items-center justify-between w-full">
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="changeFoul('away', 1)" class="w-7 h-7 rounded-lg bg-rose-600/80 hover:bg-rose-500 text-xs font-bold text-white">+1</button>
+                            <button onclick="changeFoul('away', -1)" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">-1</button>
+                            <div id="away-foul-dots" class="flex items-center gap-1.5 ml-2">
+                                <!-- 5 foul indicators generated by JS -->
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span id="away-foul-penalty" class="hidden px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-black uppercase tracking-wider animate-pulse">PENALTY 10M!</span>
+                            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">TEAM FOULS</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ON-SCREEN TOUCH/CLICK CONTROLS (Hidden in Clean View) -->
+                <div class="on-screen-controls p-3 bg-black/35 border-t border-white/5 grid grid-cols-3 gap-2">
+                    <button onclick="changeScore('away', 1)" class="col-span-2 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 active:scale-95 font-extrabold text-sm sm:text-base text-white shadow-lg shadow-emerald-950/50 transition flex items-center justify-center gap-2">
+                        <span>+1 SKOR</span>
+                        <kbd id="badge-key-awayAdd" class="px-1.5 py-0.5 text-[10px] rounded bg-black/30 font-mono text-emerald-100">PageDown</kbd>
+                    </button>
+                    <button onclick="changeScore('away', -1)" class="py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 active:scale-95 font-bold text-sm sm:text-base text-slate-300 transition">
+                        -1 POIN
+                    </button>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- ==================== BOTTOM SHORTCUT HINT BAR ==================== -->
+    <footer id="bottom-bar" class="w-full border-t border-white/5 bg-slate-950/40 backdrop-blur-xl px-4 py-2.5 text-xs text-slate-400 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <label class="quick-toggle" title="Pindah hak serve otomatis saat poin bertambah">
+                <input type="checkbox" id="quick-autoserve" onchange="toggleAutoServeSetting(this.checked)" checked>
+                <span class="qt-track"></span>
+                <span>Auto Serve</span>
+            </label>
+            <span class="font-semibold text-slate-300">Shortcut Aktif:</span>
+            <span>Home +1: <kbd id="hint-homeAdd" class="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded text-amber-400 font-mono">PageUp</kbd></span>
+            <span>Away +1: <kbd id="hint-awayAdd" class="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded text-amber-400 font-mono">PageDown</kbd></span>
+            <span>Home -1: <kbd id="hint-homeSub" class="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded text-slate-300 font-mono">Home</kbd></span>
+            <span>Away -1: <kbd id="hint-awaySub" class="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded text-slate-300 font-mono">End</kbd></span>
+            <span>Timer / Serve: <kbd id="hint-timerToggle" class="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded text-slate-300 font-mono">Space</kbd></span>
+        </div>
+        <div class="text-slate-500">
+            Klik <button onclick="openSettingsModal()" class="text-indigo-400 hover:underline font-semibold">Setting Tombol</button> untuk ubah keybind sesuai remote/keyboard lo.
+        </div>
+    </footer>
+
+    <!-- ==================== CUSTOM KEYBIND & SETTINGS MODAL ==================== -->
+    <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <!-- Modal Header -->
+            <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+                <div>
+                    <h2 class="text-lg font-extrabold text-white tracking-wide">PENGATURAN TOMBOL & ATURAN</h2>
+                    <p class="text-xs text-slate-400">Klik tombol "Rekam Tombol" lalu tekan tombol keyboard / presenter remote lo.</p>
+                </div>
+                <button onclick="closeSettingsModal()" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="p-6 overflow-y-auto space-y-6">
+                <!-- Section 1: Keybindings -->
+                <div>
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-xs font-extrabold uppercase tracking-wider text-amber-400">Custom Keybinding (Keyboard / Remote)</h3>
+                        <button onclick="resetDefaultKeybinds()" class="text-xs text-slate-400 hover:text-white underline">Reset ke Default (PageUp/PageDown)</button>
+                    </div>
+
+                    <div id="keybind-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <!-- Rendered dynamically via JS -->
+                    </div>
+                </div>
+
+                <!-- Section 2: Match Rules & Audio -->
+                <div class="pt-4 border-t border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="bg-slate-950/70 p-4 rounded-2xl border border-slate-800 flex items-center justify-between">
+                        <div>
+                            <div class="text-sm font-bold text-white">Efek Suara Skor & Peluit</div>
+                            <div class="text-xs text-slate-400">Bunyi beep tiap poin bertambah</div>
+                        </div>
+                        <input type="checkbox" id="setting-sound" checked onchange="toggleSoundSetting(this.checked)" class="w-5 h-5 accent-amber-500 rounded cursor-pointer">
+                    </div>
+
+                    <div class="bg-slate-950/70 p-4 rounded-2xl border border-slate-800 flex items-center justify-between">
+                        <div>
+                            <div class="text-sm font-bold text-white">Auto Pindah Serve</div>
+                            <div class="text-xs text-slate-400">Voli & Badminton otomatis pindah serve</div>
+                        </div>
+                        <input type="checkbox" id="setting-autoserve" checked onchange="toggleAutoServeSetting(this.checked)" class="w-5 h-5 accent-amber-500 rounded cursor-pointer">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="px-6 py-4 border-t border-slate-800 bg-slate-950/60 flex items-center justify-end gap-3">
+                <button onclick="closeSettingsModal()" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm shadow-lg transition">
+                    Simpan & Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== FUTSAL TIMER EDIT MODAL ==================== -->
+    <div id="timer-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl w-full max-w-sm p-6 shadow-2xl">
+            <h3 class="text-lg font-extrabold text-white mb-1">Atur Waktu Futsal</h3>
+            <p class="text-xs text-slate-400 mb-4">Masukkan durasi menit dan detik pertandingan.</p>
+            
+            <div class="grid grid-cols-2 gap-3 mb-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 mb-1">MENIT</label>
+                    <input type="number" id="input-timer-min" min="0" max="99" value="20" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-center font-digital text-2xl font-bold text-amber-400 focus:outline-none focus:border-amber-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 mb-1">DETIK</label>
+                    <input type="number" id="input-timer-sec" min="0" max="59" value="0" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-center font-digital text-2xl font-bold text-amber-400 focus:outline-none focus:border-amber-500">
+                </div>
+            </div>
+
+            <!-- Preset Waktu Cepat -->
+            <div class="flex gap-2 mb-5">
+                <button onclick="setPresetTimer(20, 0)" class="flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">20:00 (FIFA)</button>
+                <button onclick="setPresetTimer(15, 0)" class="flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">15:00</button>
+                <button onclick="setPresetTimer(10, 0)" class="flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">10:00</button>
+                <button onclick="setPresetTimer(5, 0)" class="flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">05:00 (ET)</button>
+            </div>
+
+            <div class="flex justify-end gap-2">
+                <button onclick="closeTimerEditModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">Batal</button>
+                <button onclick="applyTimerEdit()" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-xs font-extrabold text-slate-950">Terapkan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== CUSTOM CONFIRMATION DIALOG (NO alert/confirm) ==================== -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl w-full max-w-sm p-6 shadow-2xl text-center">
+            <div class="w-12 h-12 rounded-full bg-rose-500/20 text-rose-400 flex items-center justify-center mx-auto mb-3 text-xl font-bold">!</div>
+            <h3 id="confirm-title" class="text-lg font-extrabold text-white mb-1">Reset Pertandingan?</h3>
+            <p id="confirm-desc" class="text-xs text-slate-400 mb-5">Semua skor, set, timeout, dan foul akan dikembalikan ke 0.</p>
+            <div class="flex justify-center gap-3">
+                <button onclick="closeConfirmModal()" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">Batal</button>
+                <button id="confirm-yes-btn" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-extrabold text-white">Ya, Reset</button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- ==================== BAGAN MODAL ==================== -->
+    <div id="bracket-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass rounded-[2rem] w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden" style="background-color: rgba(8,12,22,.94);">
+            <div class="px-6 py-4 border-b border-white/10 flex items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-extrabold text-white tracking-wide flex items-center gap-2"><svg class="w-5 h-5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 4h8v4a4 4 0 0 1-8 0V4Zm4 8v5m-4 3h8m-6-3h4M8 6H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4"/></svg><span id="bracket-heading">BAGAN PERTANDINGAN</span></h2>
+                    <div class="mt-1 flex flex-wrap gap-2">
+                        <input id="bracket-subtitle" value="Bola Voli Putri Antar Ranting • HUT PGRI ke-81 & Hari Guru Nasional 2026" onchange="saveBracketMeta()" class="w-full sm:w-[32rem] bg-transparent text-xs text-slate-400 focus:text-white outline-none border-b border-transparent focus:border-sky-400/60" title="Edit keterangan turnamen">
+                    </div>
+                </div>
+                <button onclick="closeBracketModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-slate-200 font-bold">✕</button>
+            </div>
+            <div id="bracket-toolbar" class="px-6 py-3 border-b border-white/5 flex flex-wrap items-center gap-3"></div>
+            <div class="px-6 py-3 border-b border-white/5 bg-white/[0.02]">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <div>
+                        <div class="text-[11px] font-extrabold tracking-widest text-sky-300 uppercase">Editor peserta</div>
+                        <div class="text-[10px] text-slate-500">Ubah nama peserta bagan kapan saja. Perubahan tersimpan otomatis.</div>
+                    </div>
+                    <input id="bracket-title-input" value="BAGAN PERTANDINGAN" onchange="saveBracketMeta()" class="w-56 bg-slate-950/70 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-sky-400" aria-label="Judul bagan">
+                </div>
+                <div id="bracket-team-editor" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2"></div>
+            </div>
+            <div class="p-5 overflow-auto">
+                <div id="bracket-body" class="grid grid-cols-4 gap-4 min-w-[900px]"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== WINNER MODAL (MATCH SELESAI) ==================== -->
+    <div id="winner-modal" class="hidden fixed inset-0 z-[60] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass rounded-[2rem] w-full max-w-md p-8 text-center" style="background-color: rgba(8,12,22,.94);">
+            <div id="wm-kicker" class="text-xs font-extrabold tracking-[0.25em] text-amber-400 uppercase mb-2">MATCH M1 SELESAI</div>
+            <div class="text-slate-400 text-xs uppercase tracking-widest mb-1">Pemenang</div>
+            <div id="wm-winner" class="font-display text-5xl sm:text-6xl font-bold text-white leading-none mb-3" style="font-family:'Teko',sans-serif;">-</div>
+            <div id="wm-score" class="font-digital text-3xl font-bold text-amber-400 mb-1">2 - 0</div>
+            <div id="wm-detail" class="text-xs text-slate-400 mb-5"></div>
+            <div id="wm-next" class="chip rounded-2xl px-4 py-3 text-xs text-slate-300 mb-5"></div>
+            <button id="wm-btn" onclick="continueBracket()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white font-extrabold text-sm tracking-wide shadow-lg transition">Lanjut ▶</button>
+            <div class="text-[11px] text-slate-500 mt-2">atau tekan <kbd class="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded font-mono text-slate-300">Enter</kbd></div>
+        </div>
+    </div>
+
+
+    <!-- PANEL PAIRING ARENA PRO -->
+    <div id="arena-pair-panel" class="fixed bottom-4 left-4 z-[80] max-w-xs glass rounded-2xl p-4 hidden" style="background:rgba(8,12,22,.96)">
+      <div class="flex items-center justify-between gap-3 mb-2"><b class="text-sm text-white">REMOTE HP</b><button onclick="document.getElementById('arena-pair-panel').classList.add('hidden')" class="text-slate-400">✕</button></div>
+      <div class="text-[11px] text-slate-400 mb-1">TOKEN PAIRING (berlaku 5 menit)</div>
+      <div id="arena-pair-code" class="font-digital text-3xl tracking-[.3em] text-amber-400 font-bold">--------</div>
+      <div id="arena-pair-status" class="text-xs text-slate-300 mt-2">Menyiapkan koneksi...</div>
+      <div id="arena-pair-approve" class="hidden mt-3"><div class="text-xs text-amber-300 mb-2">Ada HP yang meminta koneksi.</div><button onclick="approveArenaRemote()" class="w-full rounded-xl bg-emerald-500 text-slate-950 font-bold py-2">Izinkan HP</button><button onclick="rejectArenaRemote()" class="w-full mt-2 rounded-xl bg-slate-800 text-white py-2 text-xs">Tolak</button></div>
+      <button onclick="createArenaPairToken()" class="mt-3 w-full rounded-xl bg-white/10 border border-white/10 text-white text-xs py-2">Buat token baru</button>
+    </div>
+    <button id="arena-pair-open" onclick="document.getElementById('arena-pair-panel').classList.toggle('hidden')" class="fixed bottom-4 right-4 z-[70] rounded-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs px-4 py-3 shadow-xl">📱 Hubungkan HP</button>
+
+    <!-- ==================== TOAST NOTIFICATION ==================== -->
+    <div id="toast" class="fixed bottom-12 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-slate-800 border border-slate-600 text-xs font-bold text-white shadow-2xl opacity-0 pointer-events-none transition-opacity duration-300">
+        Notifikasi
+    </div>
+
+    <!-- Firebase compat SDK untuk sinkronisasi TV dan remote HP -->
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+    <script>
+        // =========================================================================
+        // 1. STATE & KONFIGURASI DEFAULT
+        // =========================================================================
+        const DEFAULT_KEYBINDS = {
+            homeAdd:   { code: 'PageUp',    label: 'PageUp',    desc: 'Tambah Skor Kiri (+1)' },
+            awayAdd:   { code: 'PageDown',  label: 'PageDown',  desc: 'Tambah Skor Kanan (+1)' },
+            homeSub:   { code: 'Home',      label: 'Home',      desc: 'Kurangi Skor Kiri (-1)' },
+            awaySub:   { code: 'End',       label: 'End',       desc: 'Kurangi Skor Kanan (-1)' },
+            swapServe: { code: 'KeyS',      label: 'S',         desc: 'Pindah Serve (Voli/Badmin)' },
+            timerToggle:{ code: 'Space',    label: 'Space',     desc: 'Start / Pause Timer Futsal' },
+            whistle:   { code: 'KeyW',      label: 'W',         desc: 'Bunyikan Peluit Wasit' },
+            buzzer:    { code: 'KeyB',      label: 'B',         desc: 'Bunyikan Buzzer / Horn' }
+        };
+
+        let state = {
+            sport: 'volleyball', // 'volleyball' | 'badminton' | 'futsal'
+            matchTitle: 'INTERNATIONAL CHAMPIONSHIP • COURT 1',
+            sportBadgeLabel: '',
+            eventTitle: 'BAGAN PERTANDINGAN',
+            eventSubtitle: 'Bola Voli Putri Antar Ranting • HUT PGRI ke-81 & Hari Guru Nasional 2026',
+            home: {
+                name: 'INDONESIA',
+                color: '#ef4444',
+                score: 0,
+                sets: 0,
+                timeouts: [true, true], // 2 timeouts available per set in Volleyball
+                fouls: 0 // 0-5 fouls in Futsal
+            },
+            away: {
+                name: 'JAPAN',
+                color: '#3b82f6',
+                score: 0,
+                sets: 0,
+                timeouts: [true, true],
+                fouls: 0
+            },
+            serve: 'home', // 'home' | 'away'
+            period: 1, // Set 1-5 (Volley), Game 1-3 (Badminton), 1=1st Half, 2=2nd Half, 3=Extra Time (Futsal)
+            setHistory: [], // Array of { home: 25, away: 21 }
+            futsalTimer: {
+                defaultSeconds: 20 * 60,
+                remainingSeconds: 20 * 60,
+                isRunning: false
+            },
+            settings: {
+                soundEnabled: true,
+                autoServe: true,
+                cleanView: false
+            },
+            keybinds: JSON.parse(JSON.stringify(DEFAULT_KEYBINDS)),
+            bracket: {
+                enabled: false, setsToWin: 2, index: 0, results: {},
+                teams: {
+                    'Ranting 6':'Ranting 6','Ranting 15':'Ranting 15',
+                    'Ranting 18':'Ranting 18','Ranting 16':'Ranting 16',
+                    'Ranting 7':'Ranting 7','Ranting 1':'Ranting 1',
+                    'Ranting 19':'Ranting 19','Ranting 10':'Ranting 10',
+                    'Ranting 3':'Ranting 3','Ranting 5':'Ranting 5',
+                    'Ranting 9':'Ranting 9','Ranting 2':'Ranting 2'
+                }
+            }
+        };
+
+        let timerInterval = null;
+        let recordingAction = null; // Menyimpan nama aksi yang sedang direkam tombolnya
+
+        // =========================================================================
+        // 2. WEB AUDIO API (PELUIT WASIT, BUZZER, & SCORE BEEP TANPA FILE EKSTERNAL)
+        // =========================================================================
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playScoreBeep(isIncrement = true) {
+            if (!state.settings.soundEnabled) return;
+            try {
+                initAudio();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(isIncrement ? 880 : 440, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(isIncrement ? 1150 : 330, audioCtx.currentTime + 0.08);
+                
+                gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.09);
+                
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.09);
+            } catch (e) {}
+        }
+
+        function playWhistle() {
+            try {
+                initAudio();
+                const now = audioCtx.currentTime;
+                const duration = 0.65;
+
+                // Carrier frequency (pea whistle ~2800Hz)
+                const osc = audioCtx.createOscillator();
+                const lfo = audioCtx.createOscillator();
+                const lfoGain = audioCtx.createGain();
+                const mainGain = audioCtx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(2750, now);
+                osc.frequency.linearRampToValueAtTime(2950, now + 0.1);
+                osc.frequency.linearRampToValueAtTime(2800, now + duration);
+
+                // Trill modulation (efek bola peluit)
+                lfo.type = 'sine';
+                lfo.frequency.setValueAtTime(42, now);
+                lfoGain.gain.setValueAtTime(140, now);
+
+                lfo.connect(lfoGain);
+                lfoGain.connect(osc.frequency);
+
+                mainGain.gain.setValueAtTime(0.01, now);
+                mainGain.gain.linearRampToValueAtTime(0.35, now + 0.05);
+                mainGain.gain.setValueAtTime(0.35, now + duration - 0.1);
+                mainGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                osc.connect(mainGain);
+                mainGain.connect(audioCtx.destination);
+
+                osc.start(now);
+                lfo.start(now);
+                osc.stop(now + duration);
+                lfo.stop(now + duration);
+                showToast('Peluit dibunyikan!');
+            } catch (e) {}
+        }
+
+        function playBuzzer() {
+            try {
+                initAudio();
+                const now = audioCtx.currentTime;
+                const duration = 1.1;
+
+                const osc1 = audioCtx.createOscillator();
+                const osc2 = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+
+                osc1.type = 'sawtooth';
+                osc2.type = 'square';
+                osc1.frequency.setValueAtTime(135, now);
+                osc2.frequency.setValueAtTime(142, now);
+
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.setValueAtTime(0.3, now + duration - 0.15);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                osc1.connect(gain);
+                osc2.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                osc1.start(now);
+                osc2.start(now);
+                osc1.stop(now + duration);
+                osc2.stop(now + duration);
+                showToast('Buzzer / Horn berbunyi!');
+            } catch (e) {}
+        }
+
+        // =========================================================================
+        // 3. LOGIKA INTI PERTANDINGAN (VOLI, BADMINTON, FUTSAL)
+        // =========================================================================
+        function switchSport(sport) {
+            if (state.futsalTimer.isRunning) {
+                toggleTimer(); // Pause timer jika pindah cabang
+            }
+            state.sport = sport;
+            state.period = 1;
+            state.home.score = 0;
+            state.away.score = 0;
+            state.home.sets = 0;
+            state.away.sets = 0;
+            state.home.timeouts = [true, true];
+            state.away.timeouts = [true, true];
+            state.home.fouls = 0;
+            state.away.fouls = 0;
+            state.setHistory = [];
+            saveState();
+            renderAll();
+            showToast(`Mode beralih ke ${sport.toUpperCase()}`);
+        }
+
+        function changeScore(side, delta) {
+            const current = state[side].score;
+            const next = Math.max(0, current + delta);
+            if (next === current) return;
+
+            state[side].score = next;
+            playScoreBeep(delta > 0);
+
+            // Efek animasi angka
+            const scoreEl = document.getElementById(`${side}-score`);
+            scoreEl.classList.remove('score-bump');
+            void scoreEl.offsetWidth; // trigger reflow
+            scoreEl.classList.add('score-bump');
+
+            // Auto pindah serve pada Voli & Badminton jika tim penerima poin menang reli
+            if (delta > 0 && state.settings.autoServe && (state.sport === 'volleyball' || state.sport === 'badminton')) {
+                state.serve = side;
+            }
+
+            saveState();
+            renderAll();
+        }
+
+        function changeSetWon(side, delta) {
+            const maxSets = state.sport === 'badminton' ? 2 : 3;
+            state[side].sets = Math.max(0, Math.min(maxSets, state[side].sets + delta));
+            saveState();
+            renderAll();
+        }
+
+        function setServe(side) {
+            state.serve = side;
+            saveState();
+            renderAll();
+        }
+
+        function toggleServe() {
+            state.serve = state.serve === 'home' ? 'away' : 'home';
+            saveState();
+            renderAll();
+            showToast(`Serve berpindah ke ${state[state.serve].name}`);
+        }
+
+        function toggleTimeout(side, index) {
+            const idx = index - 1;
+            state[side].timeouts[idx] = !state[side].timeouts[idx];
+            if (!state[side].timeouts[idx]) {
+                playWhistle();
+                showToast(`Timeout diambil oleh ${state[side].name}`);
+            }
+            saveState();
+            renderAll();
+        }
+
+        function changeFoul(side, delta) {
+            const prev = state[side].fouls;
+            const next = Math.max(0, Math.min(5, prev + delta));
+            state[side].fouls = next;
+            if (next === 5 && prev < 5) {
+                playBuzzer();
+                showToast(`PERINGATAN: ${state[side].name} mencapai 5 Team Fouls!`);
+            }
+            saveState();
+            renderAll();
+        }
+
+        function changePeriod(delta) {
+            const maxPeriod = state.sport === 'volleyball' ? 5 : (state.sport === 'badminton' ? 3 : 3);
+            state.period = Math.max(1, Math.min(maxPeriod, state.period + delta));
+            
+            // Reset fouls babak baru di Futsal jika masuk babak 2
+            if (state.sport === 'futsal' && delta > 0 && state.period === 2) {
+                state.home.fouls = 0;
+                state.away.fouls = 0;
+                state.futsalTimer.remainingSeconds = state.futsalTimer.defaultSeconds;
+                if (state.futsalTimer.isRunning) toggleTimer();
+            }
+            saveState();
+            renderAll();
+        }
+
+        function finishCurrentSet() {
+            if (state.sport === 'futsal') {
+                // Untuk futsal, tombol ini memajukan babak (1st Half -> 2nd Half -> Extra Time)
+                changePeriod(1);
+                showToast('Berlanjut ke babak berikutnya');
+                return;
+            }
+
+            if (state.home.score === 0 && state.away.score === 0) {
+                showToast('Skor set masih 0 - 0');
+                return;
+            }
+
+            // Catat histori skor set
+            state.setHistory.push({
+                set: state.period,
+                home: state.home.score,
+                away: state.away.score
+            });
+
+            // Tambah jumlah set menang ke tim dengan skor lebih tinggi
+            if (state.home.score > state.away.score) {
+                state.home.sets++;
+            } else if (state.away.score > state.home.score) {
+                state.away.sets++;
+            }
+
+            // Reset skor poin & timeout untuk set selanjutnya
+            state.home.score = 0;
+            state.away.score = 0;
+            state.home.timeouts = [true, true];
+            state.away.timeouts = [true, true];
+
+            const maxPeriod = state.sport === 'volleyball' ? 5 : 3;
+            if (state.period < maxPeriod) {
+                state.period++;
+            }
+
+            playWhistle();
+            saveState();
+            renderAll();
+            showToast('Set selesai & dicatat!');
+            checkBracketMatchEnd();
+        }
+
+        function swapSides() {
+            const tempTeam = JSON.parse(JSON.stringify(state.home));
+            state.home = JSON.parse(JSON.stringify(state.away));
+            state.away = tempTeam;
+            state.serve = state.serve === 'home' ? 'away' : 'home';
+
+            // Swap set history scores
+            state.setHistory = state.setHistory.map(item => ({
+                set: item.set,
+                home: item.away,
+                away: item.home
+            }));
+
+            // PENTING: render dulu supaya input nama ikut terisi data yang sudah ditukar.
+            // (saveState() membaca nama dari input; kalau dipanggil sebelum renderAll(),
+            //  nama lama dari input menimpa nama yang baru ditukar -> swap "gagal")
+            renderAll();
+            saveState();
+            ['card-home', 'card-away'].forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.classList.remove('swap-anim');
+                void el.offsetWidth;
+                el.classList.add('swap-anim');
+            });
+            showToast('Posisi Tim Kiri & Kanan ditukar!');
+        }
+
+        function updateTeamColor(side, hexColor) {
+            state[side].color = hexColor;
+            saveState();
+            renderAll();
+        }
+
+        // =========================================================================
+        // 4. LOGIKA TIMER FUTSAL
+        // =========================================================================
+        function toggleTimer() {
+            if (state.futsalTimer.isRunning) {
+                clearInterval(timerInterval);
+                state.futsalTimer.isRunning = false;
+            } else {
+                if (state.futsalTimer.remainingSeconds <= 0) return;
+                state.futsalTimer.isRunning = true;
+                timerInterval = setInterval(() => {
+                    if (state.futsalTimer.remainingSeconds > 0) {
+                        state.futsalTimer.remainingSeconds--;
+                        updateTimerDOM();
+                        if (window.arenaCloudReady && window.arenaIsTV) saveState();
+                        if (state.futsalTimer.remainingSeconds === 0) {
+                            clearInterval(timerInterval);
+                            state.futsalTimer.isRunning = false;
+                            playBuzzer();
+                            renderAll();
+                            showToast('WAKTU HABIS!');
+                        }
+                    }
+                }, 1000);
+            }
+            saveState();
+            renderAll();
+        }
+
+        function resetTimer() {
+            if (state.futsalTimer.isRunning) {
+                clearInterval(timerInterval);
+                state.futsalTimer.isRunning = false;
+            }
+            state.futsalTimer.remainingSeconds = state.futsalTimer.defaultSeconds;
+            saveState();
+            renderAll();
+            showToast('Timer di-reset');
+        }
+
+        function updateTimerDOM() {
+            const mins = Math.floor(state.futsalTimer.remainingSeconds / 60);
+            const secs = state.futsalTimer.remainingSeconds % 60;
+            const formatted = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+            const el = document.getElementById('futsal-timer-display');
+            el.textContent = formatted;
+            if (state.futsalTimer.remainingSeconds <= 10 && state.futsalTimer.remainingSeconds > 0) {
+                el.classList.add('text-rose-500');
+                el.classList.remove('text-amber-400');
+            } else {
+                el.classList.remove('text-rose-500');
+                el.classList.add('text-amber-400');
+            }
+        }
+
+        function openTimerEditModal() {
+            if (state.futsalTimer.isRunning) toggleTimer();
+            const mins = Math.floor(state.futsalTimer.remainingSeconds / 60);
+            const secs = state.futsalTimer.remainingSeconds % 60;
+            document.getElementById('input-timer-min').value = mins;
+            document.getElementById('input-timer-sec').value = secs;
+            document.getElementById('timer-modal').classList.remove('hidden');
+        }
+
+        function closeTimerEditModal() {
+            document.getElementById('timer-modal').classList.add('hidden');
+        }
+
+        function setPresetTimer(m, s) {
+            document.getElementById('input-timer-min').value = m;
+            document.getElementById('input-timer-sec').value = s;
+        }
+
+        function applyTimerEdit() {
+            const m = Math.max(0, Math.min(99, parseInt(document.getElementById('input-timer-min').value) || 0));
+            const s = Math.max(0, Math.min(59, parseInt(document.getElementById('input-timer-sec').value) || 0));
+            const total = m * 60 + s;
+            state.futsalTimer.defaultSeconds = total;
+            state.futsalTimer.remainingSeconds = total;
+            closeTimerEditModal();
+            saveState();
+            renderAll();
+            showToast(`Timer diatur ke ${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`);
+        }
+
+        // =========================================================================
+        // 5. DETEKSI SET POINT / MATCH POINT STANDAR INTERNASIONAL
+        // =========================================================================
+        function checkSetPointAlerts() {
+            const homeAlert = document.getElementById('home-point-alert');
+            const awayAlert = document.getElementById('away-point-alert');
+            homeAlert.classList.add('hidden');
+            awayAlert.classList.add('hidden');
+
+            if (state.sport === 'futsal') return;
+
+            const h = state.home.score;
+            const a = state.away.score;
+
+            if (state.sport === 'volleyball') {
+                // Set 1-4 target 25 (selisih 2), Set 5 target 15 (selisih 2)
+                const target = state.period === (2 * setsToWin() - 1) ? 15 : 25;
+                if (h >= target - 1 && h > a) {
+                    homeAlert.textContent = state.home.sets === setsToWin() - 1 ? 'MATCH POINT' : 'SET POINT';
+                    homeAlert.classList.remove('hidden');
+                }
+                if (a >= target - 1 && a > h) {
+                    awayAlert.textContent = state.away.sets === setsToWin() - 1 ? 'MATCH POINT' : 'SET POINT';
+                    awayAlert.classList.remove('hidden');
+                }
+            } else if (state.sport === 'badminton') {
+                // Target 21 (selisih 2), max 30 (sudden death di 29-29)
+                if ((h >= 20 && h > a) || (h === 29 && a === 29)) {
+                    homeAlert.textContent = state.home.sets === 1 ? 'MATCH POINT' : 'GAME POINT';
+                    homeAlert.classList.remove('hidden');
+                }
+                if ((a >= 20 && a > h) || (h === 29 && a === 29)) {
+                    awayAlert.textContent = state.away.sets === 1 ? 'MATCH POINT' : 'GAME POINT';
+                    awayAlert.classList.remove('hidden');
+                }
+            }
+        }
+
+        // =========================================================================
+        // 6. CUSTOM KEYBINDING & LISTENER KEYBOARD
+        // =========================================================================
+        document.addEventListener('keydown', (e) => {
+            // 0. Modal pemenang terbuka: Enter = lanjut, tombol lain diabaikan
+            if (!document.getElementById('winner-modal').classList.contains('hidden')) {
+                if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); continueBracket(); }
+                return;
+            }
+
+            // 1. Jika sedang merekam tombol di Settings Modal
+            if (recordingAction) {
+                e.preventDefault();
+                e.stopPropagation();
+                
+                const readableLabel = formatKeyLabel(e);
+                state.keybinds[recordingAction].code = e.code;
+                state.keybinds[recordingAction].label = readableLabel;
+                recordingAction = null;
+                saveState();
+                renderKeybindSettings();
+                renderAll();
+                showToast(`Tombol disimpan: ${readableLabel}`);
+                return;
+            }
+
+            // 2. Abaikan shortcut jika user sedang mengetik nama tim / input teks
+            const tag = document.activeElement.tagName.toLowerCase();
+            if (tag === 'input' || tag === 'textarea') return;
+
+            // 3. Cek kecocokan dengan keybind aktif
+            const kb = state.keybinds;
+
+            if (e.code === kb.homeAdd.code) {
+                e.preventDefault();
+                changeScore('home', 1);
+            } else if (e.code === kb.awayAdd.code) {
+                e.preventDefault();
+                changeScore('away', 1);
+            } else if (e.code === kb.homeSub.code) {
+                e.preventDefault();
+                changeScore('home', -1);
+            } else if (e.code === kb.awaySub.code) {
+                e.preventDefault();
+                changeScore('away', -1);
+            } else if (e.code === kb.swapServe.code) {
+                e.preventDefault();
+                toggleServe();
+            } else if (e.code === kb.timerToggle.code) {
+                e.preventDefault();
+                if (state.sport === 'futsal') {
+                    toggleTimer();
+                } else {
+                    toggleServe();
+                }
+            } else if (e.code === kb.whistle.code) {
+                e.preventDefault();
+                playWhistle();
+            } else if (e.code === kb.buzzer.code) {
+                e.preventDefault();
+                playBuzzer();
+            }
+        });
+
+        function formatKeyLabel(e) {
+            if (e.code === 'Space') return 'Space';
+            if (e.code.startsWith('Key')) return e.code.replace('Key', '');
+            if (e.code.startsWith('Digit')) return e.code.replace('Digit', '');
+            if (e.code.startsWith('Numpad')) return 'Num ' + e.code.replace('Numpad', '');
+            return e.code;
+        }
+
+        function startRecordKey(actionKey) {
+            recordingAction = actionKey;
+            renderKeybindSettings();
+        }
+
+        function resetDefaultKeybinds() {
+            state.keybinds = JSON.parse(JSON.stringify(DEFAULT_KEYBINDS));
+            recordingAction = null;
+            saveState();
+            renderKeybindSettings();
+            renderAll();
+            showToast('Keybind dikembalikan ke default (PageUp / PageDown)');
+        }
+
+        function renderKeybindSettings() {
+            const container = document.getElementById('keybind-list');
+            container.innerHTML = '';
+
+            Object.keys(state.keybinds).forEach(actionKey => {
+                const item = state.keybinds[actionKey];
+                const isRecording = recordingAction === actionKey;
+
+                const card = document.createElement('div');
+                card.className = `p-3 rounded-2xl border flex items-center justify-between gap-2 transition ${
+                    isRecording ? 'bg-amber-500/20 border-amber-400' : 'bg-slate-950/80 border-slate-800'
+                }`;
+
+                card.innerHTML = `
+                    <div class="min-w-0">
+                        <div class="text-xs font-bold text-slate-200 truncate">${item.desc}</div>
+                        <div class="text-[11px] text-slate-500 font-mono">Code: ${item.code}</div>
+                    </div>
+                    <button onclick="startRecordKey('${actionKey}')" class="px-3 py-1.5 rounded-xl font-mono text-xs font-extrabold shrink-0 transition ${
+                        isRecording 
+                        ? 'bg-amber-400 text-slate-950 animate-pulse' 
+                        : 'bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-700'
+                    }">
+                        ${isRecording ? 'Tekan Tombol...' : item.label}
+                    </button>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // =========================================================================
+        // 7. UI RENDERING & SYNC
+        // =========================================================================
+        function renderAll() {
+            const qa = document.getElementById('quick-autoserve');
+            if (qa) qa.checked = state.settings.autoServe;
+            ['home', 'away'].forEach(side => {
+                const c = document.getElementById('card-' + side);
+                if (c) c.classList.toggle('is-serving', state.sport !== 'futsal' && state.serve === side);
+            });
+            // Update Active Sport Tab
+            ['volleyball', 'badminton', 'futsal'].forEach(sp => {
+                const tab = document.getElementById(`tab-${sp}`);
+                if (state.sport === sp) {
+                    tab.className = 'sport-tab px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold tracking-wide transition-all flex items-center gap-1.5 bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-lg shadow-amber-500/25';
+                } else {
+                    tab.className = 'sport-tab px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold tracking-wide transition-all flex items-center gap-1.5 text-slate-400 hover:text-white';
+                }
+            });
+
+            // Sport Header Badge & Status Pill
+            const badge = document.getElementById('sport-badge');
+            const statusPill = document.getElementById('match-status-pill');
+            if (state.sport === 'volleyball') {
+                const defaultBadge = 'FIVB VOLLEYBALL';
+                badge.value = state.sportBadgeLabel || defaultBadge;
+                statusPill.textContent = `SET ${state.period} • BEST OF ${2 * setsToWin() - 1} (${state.period === (2 * setsToWin() - 1) ? '15' : '25'} PTS)`;
+            } else if (state.sport === 'badminton') {
+                const defaultBadge = 'BWF BADMINTON';
+                badge.value = state.sportBadgeLabel || defaultBadge;
+                statusPill.textContent = `GAME ${state.period} • BEST OF 3 (21 PTS)`;
+            } else {
+                const defaultBadge = 'FIFA FUTSAL';
+                badge.value = state.sportBadgeLabel || defaultBadge;
+                const halfNames = ['1ST HALF', '2ND HALF', 'EXTRA TIME'];
+                statusPill.textContent = `${halfNames[state.period - 1] || '1ST HALF'} • 5 FOULS LIMIT`;
+            }
+
+            // Match Title & Team Info
+            document.getElementById('match-title').value = state.matchTitle;
+            document.getElementById('home-name').value = state.home.name;
+            document.getElementById('away-name').value = state.away.name;
+            document.getElementById('home-color-bar').style.backgroundColor = state.home.color;
+            document.getElementById('away-color-bar').style.backgroundColor = state.away.color;
+            document.getElementById('card-home').style.setProperty('--tc', state.home.color);
+            document.getElementById('card-away').style.setProperty('--tc', state.away.color);
+            document.getElementById('home-color-picker').value = state.home.color;
+            document.getElementById('away-color-picker').value = state.away.color;
+
+            // Main Scores & Sets
+            document.getElementById('home-score').textContent = state.home.score;
+            document.getElementById('away-score').textContent = state.away.score;
+            document.getElementById('home-sets').textContent = state.home.sets;
+            document.getElementById('away-sets').textContent = state.away.sets;
+
+            // Serve Badges (Hidden in Futsal)
+            const homeServeBtn = document.getElementById('home-serve-badge');
+            const awayServeBtn = document.getElementById('away-serve-badge');
+            const serveIcon = state.sport === 'badminton'
+                ? '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8.2 14.8 4 19m3.1-7.3 5.2 5.2M8 12l5.6-5.6a3.5 3.5 0 0 1 5 5L13 17"/><path d="m14.2 5.8 4 4m-6.1-1.9 4 4m-6.1-1.9 4 4"/></svg>'
+                : '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.8c4.8 1.1 8.2 5.1 8.8 10.1M18.8 6.8c-4.1 2-6.2 6.4-5.8 11.4M3.2 13.8c4.4-2.1 9.5-1.4 13.2 2.1"/></svg>';
+            document.getElementById('home-serve-icon').innerHTML = serveIcon;
+            document.getElementById('away-serve-icon').innerHTML = serveIcon;
+
+            if (state.sport === 'futsal') {
+                homeServeBtn.classList.add('hidden');
+                awayServeBtn.classList.add('hidden');
+            } else {
+                homeServeBtn.classList.remove('hidden');
+                awayServeBtn.classList.remove('hidden');
+
+                if (state.serve === 'home') {
+                    homeServeBtn.className = 'px-3 py-1.5 rounded-xl border font-bold text-xs tracking-wider uppercase flex items-center gap-1.5 transition shrink-0 bg-amber-500/20 border-amber-400 text-amber-300 animate-serve';
+                    awayServeBtn.className = 'px-3 py-1.5 rounded-xl border font-bold text-xs tracking-wider uppercase flex items-center gap-1.5 transition shrink-0 bg-slate-800/60 border-slate-700 text-slate-500 opacity-50 hover:opacity-100';
+                } else {
+                    awayServeBtn.className = 'px-3 py-1.5 rounded-xl border font-bold text-xs tracking-wider uppercase flex items-center gap-1.5 transition shrink-0 bg-amber-500/20 border-amber-400 text-amber-300 animate-serve';
+                    homeServeBtn.className = 'px-3 py-1.5 rounded-xl border font-bold text-xs tracking-wider uppercase flex items-center gap-1.5 transition shrink-0 bg-slate-800/60 border-slate-700 text-slate-500 opacity-50 hover:opacity-100';
+                }
+            }
+
+            // Sport-Specific Team Meta Panels
+            ['home', 'away'].forEach(side => {
+                document.getElementById(`${side}-volley-meta`).classList.toggle('hidden', state.sport !== 'volleyball');
+                document.getElementById(`${side}-badminton-meta`).classList.toggle('hidden', state.sport !== 'badminton');
+                document.getElementById(`${side}-futsal-meta`).classList.toggle('hidden', state.sport !== 'futsal');
+
+                // Volleyball Timeout Dots
+                [1, 2].forEach(num => {
+                    const dot = document.getElementById(`${side}-to-${num}`);
+                    if (state[side].timeouts[num - 1]) {
+                        dot.className = 'w-8 h-4 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24] transition';
+                    } else {
+                        dot.className = 'w-8 h-4 rounded-full bg-slate-800 border border-slate-700 transition';
+                    }
+                });
+
+                // Badminton Games Label
+                document.getElementById(`${side}-badminton-games-label`).textContent = `${state[side].sets} / 2`;
+
+                // Futsal Foul Dots (0-5)
+                const foulContainer = document.getElementById(`${side}-foul-dots`);
+                foulContainer.innerHTML = '';
+                for (let i = 1; i <= 5; i++) {
+                    const active = i <= state[side].fouls;
+                    const isFifth = i === 5 && active;
+                    const dot = document.createElement('span');
+                    dot.className = `w-3.5 h-3.5 rounded-sm transition ${
+                        isFifth ? 'bg-rose-500 shadow-[0_0_10px_#f43f5e]' : (active ? 'bg-amber-400' : 'bg-slate-800 border border-slate-700')
+                    }`;
+                    foulContainer.appendChild(dot);
+                }
+                document.getElementById(`${side}-foul-penalty`).classList.toggle('hidden', state[side].fouls < 5);
+            });
+
+            // Center Column Switching (Futsal Clock vs Volley/Badminton Sets)
+            const isFutsal = state.sport === 'futsal';
+            document.getElementById('futsal-clock-panel').classList.toggle('hidden', !isFutsal);
+            document.getElementById('sets-won-panel').classList.toggle('hidden', isFutsal);
+            document.getElementById('set-history-box').classList.toggle('hidden', isFutsal);
+
+            if (isFutsal) {
+                updateTimerDOM();
+                const timerBtn = document.getElementById('btn-timer-toggle');
+                if (state.futsalTimer.isRunning) {
+                    timerBtn.textContent = 'Ⅱ  PAUSE';
+                    timerBtn.className = 'col-span-2 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs uppercase tracking-wider shadow transition active:scale-95';
+                } else {
+                    timerBtn.textContent = '▶  START';
+                    timerBtn.className = 'col-span-2 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs uppercase tracking-wider shadow transition active:scale-95';
+                }
+                document.getElementById('period-title-label').textContent = 'PERIOD / BABAK';
+                const halfLabels = ['1ST HALF', '2ND HALF', 'EXTRA TIME'];
+                document.getElementById('current-period-display').textContent = halfLabels[state.period - 1] || '1ST HALF';
+                document.getElementById('btn-finish-set').textContent = '→ Babak Selanjutnya';
+            } else {
+                document.getElementById('sets-panel-label').textContent = state.sport === 'badminton' ? 'GAMES WON' : 'SETS WON';
+                document.getElementById('period-title-label').textContent = state.sport === 'badminton' ? 'CURRENT GAME' : 'CURRENT SET';
+                document.getElementById('current-period-display').textContent = `${state.sport === 'badminton' ? 'GAME' : 'SET'} ${state.period}`;
+                document.getElementById('btn-finish-set').textContent = state.sport === 'badminton' ? 'Selesaikan Game Ini' : 'Selesaikan Set Ini';
+            }
+
+            // Set History List
+            const historyList = document.getElementById('set-history-list');
+            if (state.setHistory.length === 0) {
+                historyList.innerHTML = '<span class="text-slate-600 text-[11px] font-sans">Belum ada set selesai</span>';
+            } else {
+                historyList.innerHTML = state.setHistory.map(s => `
+                    <div class="flex items-center justify-between px-2 py-0.5 rounded bg-slate-900/90">
+                        <span class="text-slate-500 text-[10px]">S${s.set}</span>
+                        <span class="${s.home > s.away ? 'text-amber-400' : 'text-slate-300'}">${s.home}</span>
+                        <span class="text-slate-600">-</span>
+                        <span class="${s.away > s.home ? 'text-amber-400' : 'text-slate-300'}">${s.away}</span>
+                    </div>
+                `).join('');
+            }
+
+            // Update Keybind Labels in UI
+            document.getElementById('badge-key-homeAdd').textContent = state.keybinds.homeAdd.label;
+            document.getElementById('badge-key-awayAdd').textContent = state.keybinds.awayAdd.label;
+            document.getElementById('hint-homeAdd').textContent = state.keybinds.homeAdd.label;
+            document.getElementById('hint-awayAdd').textContent = state.keybinds.awayAdd.label;
+            document.getElementById('hint-homeSub').textContent = state.keybinds.homeSub.label;
+            document.getElementById('hint-awaySub').textContent = state.keybinds.awaySub.label;
+            document.getElementById('hint-timerToggle').textContent = state.keybinds.timerToggle.label;
+
+            // Check Set/Match Point Alerts
+            checkSetPointAlerts();
+            updateBracketButton();
+        }
+
+        // =========================================================================
+        // 8. MODALS, CLEAN VIEW, FULLSCREEN & LOCAL STORAGE
+        // =========================================================================
+        function openSettingsModal() {
+            document.getElementById('setting-sound').checked = state.settings.soundEnabled;
+            document.getElementById('setting-autoserve').checked = state.settings.autoServe;
+            renderKeybindSettings();
+            document.getElementById('settings-modal').classList.remove('hidden');
+        }
+
+        function closeSettingsModal() {
+            recordingAction = null;
+            document.getElementById('settings-modal').classList.add('hidden');
+        }
+
+        function toggleSoundSetting(val) {
+            state.settings.soundEnabled = val;
+            saveState();
+        }
+
+        function toggleAutoServeSetting(val) {
+            state.settings.autoServe = val;
+            const qa = document.getElementById('quick-autoserve');
+            if (qa) qa.checked = val;
+            saveState();
+        }
+
+        function toggleCleanMode() {
+            state.settings.cleanView = !state.settings.cleanView;
+            const isClean = state.settings.cleanView;
+
+            document.getElementById('top-bar').classList.toggle('hidden', isClean);
+            document.getElementById('bottom-bar').classList.toggle('hidden', isClean);
+            document.getElementById('restore-ui-btn').classList.toggle('hidden', !isClean);
+
+            document.querySelectorAll('.on-screen-controls').forEach(el => {
+                el.classList.toggle('hidden', isClean);
+            });
+        }
+
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                }
+            }
+        }
+
+        function confirmResetMatch() {
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.remove('hidden');
+            document.getElementById('confirm-yes-btn').onclick = () => {
+                if (state.futsalTimer.isRunning) toggleTimer();
+                state.home.score = 0;
+                state.away.score = 0;
+                state.home.sets = 0;
+                state.away.sets = 0;
+                state.home.timeouts = [true, true];
+                state.away.timeouts = [true, true];
+                state.home.fouls = 0;
+                state.away.fouls = 0;
+                state.period = 1;
+                state.setHistory = [];
+                state.futsalTimer.remainingSeconds = state.futsalTimer.defaultSeconds;
+                closeConfirmModal();
+                saveState();
+                renderAll();
+                showToast('Pertandingan berhasil di-reset');
+            };
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+        }
+
+        let toastTimeout = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('opacity-0');
+            }, 2200);
+        }
+
+        function saveState() {
+            state.matchTitle = document.getElementById('match-title').value;
+            state.sportBadgeLabel = document.getElementById('sport-badge').value;
+            state.home.name = document.getElementById('home-name').value;
+            state.away.name = document.getElementById('away-name').value;
+            try {
+                const toSave = { ...state, futsalTimer: { ...state.futsalTimer, isRunning: false } };
+                localStorage.setItem('arena_pro_scoreboard_v1', JSON.stringify(toSave));
+                if (window.arenaCloudReady && window.arenaIsTV && !window.arenaApplyingRemote) {
+                    const cloudState = JSON.parse(JSON.stringify(toSave));
+                    cloudState.futsalTimer = { ...state.futsalTimer };
+                    window.arenaDb.ref('arenaSessions/' + window.arenaSessionId + '/state').set(cloudState).catch(err => showToast('Sync gagal: ' + err.message));
+                    window.arenaDb.ref('arenaSessions/' + window.arenaSessionId + '/updatedAt').set(firebase.database.ServerValue.TIMESTAMP);
+                }
+            } catch (e) {}
+        }
+
+        function loadState() {
+            try {
+                const saved = localStorage.getItem('arena_pro_scoreboard_v1');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    state = {
+                        ...state,
+                        ...parsed,
+                        keybinds: { ...DEFAULT_KEYBINDS, ...(parsed.keybinds || {}) },
+                        settings: { ...state.settings, ...(parsed.settings || {}), cleanView: false },
+                        bracket: {
+                            ...state.bracket,
+                            ...(parsed.bracket || {}),
+                            teams: { ...state.bracket.teams, ...((parsed.bracket || {}).teams || {}) },
+                            results: { ...(((parsed.bracket || {}).results) || {}) }
+                        }
+                    };
+                }
+            } catch (e) {}
+        }
+
+
+        // =========================================================================
+        // 9. BAGAN PERTANDINGAN (M1 -> FINAL, PEMENANG OTOMATIS MAJU)
+        // =========================================================================
+        const BRACKET_DEFS = [
+            { id: 'M1',    r: 'r16', a: 'Ranting 6',  b: 'Ranting 15' },
+            { id: 'M2',    r: 'r16', a: 'Ranting 18', b: 'Ranting 16' },
+            { id: 'M3',    r: 'r16', a: 'Ranting 7',  b: 'Ranting 1'  },
+            { id: 'M4',    r: 'r16', a: 'Ranting 19', b: 'Ranting 10' },
+            { id: 'M5',    r: 'qf',  a: 'Ranting 3',  b: 'W:M1' },
+            { id: 'M6',    r: 'qf',  a: 'W:M2',       b: 'Ranting 5' },
+            { id: 'M7',    r: 'qf',  a: 'Ranting 9',  b: 'W:M3' },
+            { id: 'M8',    r: 'qf',  a: 'W:M4',       b: 'Ranting 2' },
+            { id: 'M9',    r: 'sf',  a: 'W:M5',       b: 'W:M6' },
+            { id: 'M10',   r: 'sf',  a: 'W:M7',       b: 'W:M8' },
+            { id: 'FINAL', r: 'f',   a: 'W:M9',       b: 'W:M10' }
+        ];
+        const BRACKET_ROUNDS = [
+            { key: 'r16', label: 'Babak 16 Besar' },
+            { key: 'qf',  label: 'Perempat Final' },
+            { key: 'sf',  label: 'Semifinal' },
+            { key: 'f',   label: 'Final' }
+        ];
+
+        function esc(t) {
+            return String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        // Jumlah set yang harus dimenangkan (mengikuti format bagan saat mode bagan aktif)
+        function setsToWin() {
+            if (state.sport === 'volleyball' && state.bracket && state.bracket.enabled) return state.bracket.setsToWin;
+            return state.sport === 'badminton' ? 2 : 3;
+        }
+
+        function bracketTeam(ref) {
+            if (ref.startsWith('W:')) {
+                const r = state.bracket.results[ref.slice(2)];
+                return r ? r.winner : null;
+            }
+            return state.bracket.teams && Object.prototype.hasOwnProperty.call(state.bracket.teams, ref) ? (String(state.bracket.teams[ref] || '').trim() || null) : ref;
+        }
+        function bracketRefLabel(ref) { return ref.startsWith('W:') ? 'Pemenang ' + ref.slice(2) : (bracketTeam(ref) || 'Peserta dikosongkan'); }
+        function bracketMatchLabel(def) { return def.id === 'FINAL' ? 'FINAL' : 'MATCH ' + def.id; }
+        function bracketRoundLabel(def) { return BRACKET_ROUNDS.find(r => r.key === def.r).label.toUpperCase(); }
+
+        function bracketStatus(i) {
+            const def = BRACKET_DEFS[i], b = state.bracket;
+            if (b.results[def.id]) return 'done';
+            if (!bracketTeam(def.a) || !bracketTeam(def.b)) return 'wait';
+            return (b.enabled && b.index === i) ? 'live' : 'ready';
+        }
+
+        function updateBracketButton() {
+            const el = document.getElementById('bracket-btn-label');
+            if (!el) return;
+            const b = state.bracket;
+            if (!b.enabled) { el.textContent = 'Bagan'; return; }
+            el.textContent = 'Bagan • ' + BRACKET_DEFS[b.index].id;
+        }
+
+        function openBracketModal() {
+            renderBracket();
+            document.getElementById('bracket-modal').classList.remove('hidden');
+        }
+        function closeBracketModal() {
+            document.getElementById('bracket-modal').classList.add('hidden');
+        }
+
+        function renderBracket() {
+            const b = state.bracket;
+            const doneCount = BRACKET_DEFS.filter(d => b.results[d.id]).length;
+            const titleInput = document.getElementById('bracket-title-input');
+            const subtitleInput = document.getElementById('bracket-subtitle');
+            const heading = document.getElementById('bracket-heading');
+            if (titleInput) titleInput.value = state.eventTitle || 'BAGAN PERTANDINGAN';
+            if (subtitleInput) subtitleInput.value = state.eventSubtitle || '';
+            if (heading) heading.textContent = state.eventTitle || 'BAGAN PERTANDINGAN';
+            const teamEditor = document.getElementById('bracket-team-editor');
+            if (teamEditor) {
+                const entrants = [...new Set(BRACKET_DEFS.flatMap(d => [d.a, d.b]).filter(x => !x.startsWith('W:')))];
+                teamEditor.innerHTML = entrants.map((key, idx) => `
+                    <div class="block min-w-0">
+                        <span class="block text-[9px] font-bold tracking-wider text-slate-500 mb-1">PESERTA ${idx + 1}</span>
+                        <div class="flex gap-1.5">
+                            <input value="${esc((b.teams && Object.prototype.hasOwnProperty.call(b.teams, key)) ? (b.teams[key] || '') : key)}" placeholder="Kosongkan jika tidak ikut" data-bracket-team="${esc(key)}"
+                                onchange="setBracketTeam('${esc(key)}', this.value)"
+                                class="w-full min-w-0 bg-slate-950/70 border border-white/10 rounded-lg px-2.5 py-2 text-xs text-slate-100 outline-none focus:border-sky-400 transition">
+                            <button type="button" onclick="setBracketTeam('${esc(key)}', '')" title="Hapus peserta" class="shrink-0 px-2 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-300 hover:bg-rose-500/20 text-xs font-bold">Hapus</button>
+                        </div>
+                    </div>`).join('');
+            }
+
+            document.getElementById('bracket-toolbar').innerHTML = `
+                <span class="text-xs font-bold text-slate-300">${doneCount} / ${BRACKET_DEFS.length} pertandingan selesai</span>
+                <label class="flex items-center gap-2 text-xs text-slate-400 ml-auto">Format
+                    <select onchange="setBracketFormat(this.value)" class="bg-slate-900 border border-white/10 rounded-full px-3 py-1 text-xs text-slate-200 focus:outline-none">
+                        <option value="2" ${b.setsToWin === 2 ? 'selected' : ''}>Best of 3 (menang 2 set)</option>
+                        <option value="3" ${b.setsToWin === 3 ? 'selected' : ''}>Best of 5 (menang 3 set)</option>
+                    </select>
+                </label>
+                ${b.enabled
+                    ? `<button onclick="stopBracket()" class="px-4 py-1.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-slate-300">Matikan Mode Bagan</button>`
+                    : `<button onclick="startBracket()" class="px-4 py-1.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-xs font-extrabold shadow-lg">▶ Mulai Bagan</button>`}
+                <button onclick="resetBracket()" class="px-4 py-1.5 rounded-full bg-rose-950/50 hover:bg-rose-900/60 border border-rose-800/50 text-xs font-bold text-rose-300">Reset Bagan</button>
+            `;
+
+            document.getElementById('bracket-body').innerHTML = BRACKET_ROUNDS.map(round => `
+                <div class="flex flex-col">
+                    <div class="text-[11px] font-extrabold uppercase tracking-widest text-slate-400 text-center mb-3">${round.label}</div>
+                    <div class="flex-1 flex flex-col justify-around gap-3">
+                        ${BRACKET_DEFS.map((d, i) => d.r === round.key ? bracketCardHTML(i) : '').join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function bracketCardHTML(i) {
+            const def = BRACKET_DEFS[i], res = state.bracket.results[def.id], st = bracketStatus(i);
+            const rows = [def.a, def.b].map(ref => {
+                const name = bracketTeam(ref);
+                const isBye = def.r === 'qf' && !ref.startsWith('W:');
+                let sets = '', win = false;
+                if (res && name) {
+                    sets = res.home === name ? res.homeSets : res.awaySets;
+                    win = res.winner === name;
+                }
+                return `<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg ${win ? 'bg-amber-400/15 text-amber-300' : 'bg-black/25 text-slate-200'}">
+                    <span class="truncate text-xs ${name ? 'font-bold' : 'italic text-slate-500'}">${esc(name || bracketRefLabel(ref))}${isBye ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[9px] font-extrabold not-italic">BYE</span>' : ''}</span>
+                    <span class="font-digital font-bold text-sm">${win ? '✓ ' : ''}${sets}</span>
+                </div>`;
+            }).join('');
+
+            const border = {
+                live:  'border-amber-400/70 shadow-[0_0_25px_rgba(251,191,36,.25)]',
+                done:  'border-emerald-500/30',
+                ready: 'border-white/15',
+                wait:  'border-white/5 opacity-60'
+            }[st];
+
+            const action = {
+                live:  '<span class="text-[10px] font-extrabold text-amber-400 tracking-wider animate-pulse">● SEDANG MAIN</span>',
+                ready: `<button onclick="playBracketMatch(${i})" class="px-3 py-1 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 text-[11px] font-extrabold">▶ Mainkan</button>`,
+                done:  `<button onclick="playBracketMatch(${i})" class="text-[10px] text-slate-500 hover:text-slate-300 underline">Main ulang</button>`,
+                wait:  '<span class="text-[10px] text-slate-500">Menunggu pemenang</span>'
+            }[st];
+
+            return `<div class="rounded-2xl border ${border} bg-white/[0.03] p-2.5 flex flex-col gap-1.5">
+                <div class="flex items-center justify-between">
+                    <span class="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-extrabold">${def.id}</span>
+                    ${action}
+                </div>
+                ${rows}
+            </div>`;
+        }
+
+        function setBracketTeam(key, value) {
+            if (!state.bracket.teams) state.bracket.teams = {};
+            state.bracket.teams[key] = value.trim();
+            saveState();
+            renderBracket();
+            showToast(value.trim() ? 'Nama peserta bagan disimpan' : 'Peserta dihapus dari bagan');
+        }
+
+        function saveBracketMeta() {
+            const title = document.getElementById('bracket-title-input');
+            const subtitle = document.getElementById('bracket-subtitle');
+            if (title) state.eventTitle = title.value.trim() || 'BAGAN PERTANDINGAN';
+            if (subtitle) state.eventSubtitle = subtitle.value.trim();
+            const heading = document.getElementById('bracket-heading');
+            if (heading) heading.textContent = state.eventTitle;
+            saveState();
+            showToast('Informasi turnamen disimpan');
+        }
+
+        function setBracketFormat(v) {
+            state.bracket.setsToWin = parseInt(v) === 3 ? 3 : 2;
+            saveState();
+            renderAll();
+            showToast(`Format: Best of ${2 * state.bracket.setsToWin - 1}`);
+        }
+
+        function startBracket() {
+            const b = state.bracket;
+            let idx = BRACKET_DEFS.findIndex(d => !b.results[d.id]);
+            if (idx < 0) idx = 0;
+            playBracketMatch(idx);
+        }
+
+        function stopBracket() {
+            state.bracket.enabled = false;
+            saveState();
+            renderAll();
+            renderBracket();
+            showToast('Mode bagan dimatikan');
+        }
+
+        function resetBracket() {
+            if (!confirm('Reset seluruh bagan? Semua hasil M1 - Final akan dihapus.')) return;
+            state.bracket.results = {};
+            state.bracket.index = 0;
+            if (state.bracket.enabled) loadBracketMatch(0);
+            saveState();
+            renderAll();
+            renderBracket();
+            showToast('Bagan di-reset');
+        }
+
+        function playBracketMatch(i) {
+            const hasProgress = state.home.score || state.away.score || state.home.sets || state.away.sets;
+            if (hasProgress && !confirm('Skor yang sedang berjalan akan di-reset. Lanjut?')) return;
+            state.bracket.enabled = true;
+            if (loadBracketMatch(i)) closeBracketModal();
+        }
+
+        // Muat pertandingan ke papan skor: nama tim, judul, skor di-reset
+        function loadBracketMatch(i) {
+            const def = BRACKET_DEFS[i];
+            const a = bracketTeam(def.a), c = bracketTeam(def.b);
+            if (!a || !c) { showToast('Tim belum lengkap, tunggu pemenang pertandingan sebelumnya'); return false; }
+
+            if (state.futsalTimer.isRunning) toggleTimer();
+            state.sport = 'volleyball';
+            state.bracket.index = i;
+            state.home.name = a;
+            state.away.name = c;
+            state.matchTitle = `HUT PGRI KE-81 • ${bracketRoundLabel(def)} • ${bracketMatchLabel(def)}`;
+            state.home.score = 0; state.away.score = 0;
+            state.home.sets = 0;  state.away.sets = 0;
+            state.home.timeouts = [true, true];
+            state.away.timeouts = [true, true];
+            state.home.fouls = 0; state.away.fouls = 0;
+            state.period = 1;
+            state.setHistory = [];
+            state.serve = 'home';
+
+            renderAll();   // render dulu agar input nama ikut terisi sebelum saveState()
+            saveState();
+            showToast(`${bracketMatchLabel(def)}: ${a} vs ${c}`);
+            return true;
+        }
+
+        function checkBracketMatchEnd() {
+            const b = state.bracket;
+            if (!b.enabled || state.sport !== 'volleyball') return;
+            if (state.home.sets >= b.setsToWin) completeBracketMatch('home');
+            else if (state.away.sets >= b.setsToWin) completeBracketMatch('away');
+        }
+
+        function completeBracketMatch(side) {
+            const b = state.bracket, def = BRACKET_DEFS[b.index];
+            b.results[def.id] = {
+                winner: state[side].name,
+                home: state.home.name,
+                away: state.away.name,
+                homeSets: state.home.sets,
+                awaySets: state.away.sets,
+                sets: state.setHistory.map(s => ({ h: s.home, a: s.away }))
+            };
+            saveState();
+            showWinnerModal();
+        }
+
+        function showWinnerModal() {
+            const b = state.bracket, def = BRACKET_DEFS[b.index], res = b.results[def.id];
+            const isFinal = b.index === BRACKET_DEFS.length - 1;
+
+            document.getElementById('wm-kicker').textContent = isFinal ? 'JUARA 1' : `${bracketMatchLabel(def)} SELESAI`;
+            document.getElementById('wm-winner').textContent = res.winner;
+            document.getElementById('wm-score').textContent = `${res.homeSets} - ${res.awaySets}`;
+            document.getElementById('wm-detail').textContent =
+                `${res.home} vs ${res.away}` + (res.sets.length ? ' • ' + res.sets.map(s => `${s.h}-${s.a}`).join('  ') : '');
+
+            const nextBox = document.getElementById('wm-next');
+            const btn = document.getElementById('wm-btn');
+            if (isFinal) {
+                nextBox.textContent = 'Seluruh pertandingan telah selesai. Selamat kepada sang juara!';
+                btn.textContent = 'Tutup';
+            } else {
+                const nd = BRACKET_DEFS[b.index + 1];
+                nextBox.innerHTML = `Berikutnya <b class="text-white">${nd.id}</b>: ${esc(bracketTeam(nd.a) || bracketRefLabel(nd.a))} <span class="text-slate-500">vs</span> ${esc(bracketTeam(nd.b) || bracketRefLabel(nd.b))}`;
+                btn.textContent = `Lanjut ke ${nd.id} ▶`;
+            }
+            document.getElementById('winner-modal').classList.remove('hidden');
+        }
+
+        function continueBracket() {
+            document.getElementById('winner-modal').classList.add('hidden');
+            const next = state.bracket.index + 1;
+            if (next < BRACKET_DEFS.length) loadBracketMatch(next);
+            else renderAll();
+        }
+
+        // Inisialisasi saat halaman dimuat
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            renderAll();
+        });
+    </script>
+
+<script>
+// ================= ARENA PRO: FIREBASE TV / PAIRING =================
+// Tempel firebaseConfig Web App milik project Firebase "score" di objek ini.
+const arenaFirebaseConfig = {
+ apiKey: "AIzaSyDeETyXMv8vb4e8OoNB_UMpCdm2mcP1xLY",
+    authDomain: "score-74bda.firebaseapp.com",
+    databaseURL: "https://score-74bda-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "score-74bda",
+    storageBucket: "score-74bda.firebasestorage.app",
+    messagingSenderId: "588167851195",
+    appId: "1:588167851195:web:1215bb648bab9778fd0d9e"
+};
+window.arenaIsTV = true;
+window.arenaCloudReady = false;
+window.arenaApplyingRemote = false;
+window.arenaPendingRemoteUid = null;
+window.arenaSessionId = null;
+window.arenaDb = null;
+function arenaRandomCode(){ const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const a=new Uint32Array(8); crypto.getRandomValues(a); return Array.from(a,x=>chars[x%chars.length]).join(''); }
+async function initArenaTV(){
+  if (!arenaFirebaseConfig.apiKey || arenaFirebaseConfig.apiKey.startsWith('ISI_')) { document.getElementById('arena-pair-status').textContent='Isi firebaseConfig dulu pada bagian arenaFirebaseConfig.'; return; }
+  try {
+    if (!firebase.apps.length) firebase.initializeApp(arenaFirebaseConfig);
+    const cred=await firebase.auth().signInAnonymously();
+    window.arenaTvUid=cred.user.uid; window.arenaDb=firebase.database();
+    window.arenaSessionId='tv_'+arenaTvUid;
+    await arenaDb.ref('arenaSessions/'+arenaSessionId).update({tvUid:arenaTvUid,remoteUid:'',createdAt:firebase.database.ServerValue.TIMESTAMP});
+    window.arenaCloudReady=true;
+    await createArenaPairToken();
+    arenaDb.ref('arenaSessions/'+arenaSessionId+'/commands').on('child_added', snap=>{
+      const item=snap.val(); if(!item || item.by!==window.arenaRemoteUid) return;
+      handleArenaRemoteCommand(item.action,item.args||{});
+      snap.ref.remove();
+    });
+    arenaDb.ref('arenaSessions/'+arenaSessionId+'/state').on('value',()=>{});
+    document.getElementById('arena-pair-status').textContent='TV siap. Masukkan token ini di HP.';
+    saveState();
+  } catch(e){ document.getElementById('arena-pair-status').textContent='Firebase: '+e.message; }
+}
+async function createArenaPairToken(){
+  if(!window.arenaDb || !window.arenaSessionId) return;
+  const code=arenaRandomCode(); window.arenaPairCode=code; window.arenaRemoteUid=null;
+  await arenaDb.ref('arenaSessions/'+arenaSessionId+'/remoteUid').set('');
+  await arenaDb.ref('pairCodes/'+code).set({sessionId:arenaSessionId,tvUid:arenaTvUid,expiresAt:Date.now()+300000});
+  document.getElementById('arena-pair-code').textContent=code;
+  document.getElementById('arena-pair-status').textContent='Token aktif 5 menit. Menunggu HP...';
+  document.getElementById('arena-pair-approve').classList.add('hidden');
+  if(window.arenaPairRequestRef) window.arenaPairRequestRef.off();
+  window.arenaPairRequestRef=arenaDb.ref('pairRequests/'+code);
+  window.arenaPairRequestRef.on('child_added',snap=>{
+    const req=snap.val(); if(!req || req.status!=='waiting') return;
+    window.arenaPendingRemoteUid=snap.key;
+    document.getElementById('arena-pair-status').textContent='Permintaan koneksi diterima.';
+    document.getElementById('arena-pair-approve').classList.remove('hidden');
+  });
+}
+async function approveArenaRemote(){
+  if(!window.arenaPendingRemoteUid) return;
+  const uid=window.arenaPendingRemoteUid;
+  await arenaDb.ref('arenaSessions/'+arenaSessionId+'/remoteUid').set(uid);
+  await arenaDb.ref('pairRequests/'+arenaPairCode+'/'+uid).update({status:'approved'});
+  window.arenaRemoteUid=uid; window.arenaPendingRemoteUid=null;
+  document.getElementById('arena-pair-approve').classList.add('hidden');
+  document.getElementById('arena-pair-status').textContent='HP terhubung! Hanya satu HP yang diizinkan.';
+  saveState();
+}
+async function rejectArenaRemote(){
+  if(window.arenaPendingRemoteUid) await arenaDb.ref('pairRequests/'+arenaPairCode+'/'+window.arenaPendingRemoteUid).update({status:'rejected'});
+  window.arenaPendingRemoteUid=null; document.getElementById('arena-pair-approve').classList.add('hidden');
+  document.getElementById('arena-pair-status').textContent='Permintaan ditolak.';
+}
+function handleArenaRemoteCommand(action,args){
+  const allowed={
+    'score+':()=>changeScore(args.side,1),'score-':()=>changeScore(args.side,-1),
+    'sets+':()=>changeSetWon(args.side,1),'sets-':()=>changeSetWon(args.side,-1),
+    'serve':()=>toggleServe(),'swap':()=>swapSides(),'sport':()=>switchSport(args.sport),
+    'period+':()=>changePeriod(1),'period-':()=>changePeriod(-1),'finish':()=>finishCurrentSet(),
+    'timeout':()=>toggleTimeout(args.side,args.index),'foul+':()=>changeFoul(args.side,1),'foul-':()=>changeFoul(args.side,-1),
+    'timer':()=>toggleTimer(),'timer-reset':()=>resetTimer(),'whistle':()=>playWhistle(),'buzzer':()=>playBuzzer(),'bracket':()=>openBracketModal(),'fullscreen':()=>toggleFullscreen(),'reset-confirm':()=>confirmResetMatch()
+  };
+  if(allowed[action]) allowed[action](); else if(action==='team-name' && ['home','away'].includes(args.side)){state[args.side].name=String(args.name||'').slice(0,18);renderAll();saveState();}
+}
+window.addEventListener('DOMContentLoaded',()=>{ document.getElementById('arena-pair-panel').classList.remove('hidden'); initArenaTV(); });
+</script>
+
+</body>
+</html>
